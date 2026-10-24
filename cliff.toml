@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 # See https://keats.github.io/tera/#getting-started
 body = """
 {%- macro remote_url() -%}
-  https://github.com/CyberFlex1984/infosec-events-bot
+  https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}
 {%- endmacro -%}
 
 {% if version -%}
@@ -53,7 +53,7 @@ body = """
 # See https://keats.github.io/tera/#getting-started
 footer = """
 {%- macro remote_url() -%}
-  https://github.com/CyberFlex1984/infosec-events-bot
+  https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}
 {%- endmacro -%}
 
 {% for release in releases -%}
