@@ -2,5 +2,7 @@
 name = "infosec-events-bot"
 version = "0.1.0"
 edition = "2024"
+license = "BSD-3-Clause"
+description = "A bot that discovers information security events and notifies people about them."
 
 [dependencies]
