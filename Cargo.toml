@@ -6,3 +6,5 @@ license = "BSD-3-Clause"
 description = "A bot that discovers information security events and notifies people about them."
 
 [dependencies]
+anyhow = "1.0.104"
+dotenvy = "0.15.7"
