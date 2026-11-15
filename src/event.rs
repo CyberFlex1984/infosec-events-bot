@@ -14,23 +14,17 @@ pub struct Event {
     pub url: Url,
 }
 
-
 impl Event {
     pub fn has_started(&self) -> bool {
-        let now = Utc::now()
-            .with_timezone(&self.timezone)
-            .naive_local();
+        let now = Utc::now().with_timezone(&self.timezone).naive_local();
 
         now >= self.starts_at
     }
     pub fn has_ended(&self) -> bool {
-        let now = Utc::now()
-            .with_timezone(&self.timezone)
-            .naive_local();
+        let now = Utc::now().with_timezone(&self.timezone).naive_local();
 
-        let end = self.ends_at.unwrap_or_else(||{
-            (self.starts_at.date() + Duration::days(1))
-                .and_time(NaiveTime::MIN)
+        let end = self.ends_at.unwrap_or_else(|| {
+            (self.starts_at.date() + Duration::days(1)).and_time(NaiveTime::MIN)
         });
 
         now >= end
@@ -39,9 +33,7 @@ impl Event {
         self.has_started() && !self.has_ended()
     }
     pub fn starts_in(&self) -> Option<Duration> {
-        let now = Utc::now()
-            .with_timezone(&self.timezone)
-            .naive_local();
+        let now = Utc::now().with_timezone(&self.timezone).naive_local();
 
         (self.starts_at > now).then(|| self.starts_at - now)
     }
@@ -92,10 +84,7 @@ mod tests {
     #[test]
     fn event_with_past_end_has_ended() {
         let now = now_new_york();
-        let event = make_event(
-            now - Duration::days(2),
-            Some(now - Duration::days(1)),
-        );
+        let event = make_event(now - Duration::days(2), Some(now - Duration::days(1)));
 
         assert!(event.has_ended());
     }
@@ -114,10 +103,7 @@ mod tests {
     #[test]
     fn currently_running_event_is_ongoing() {
         let now = now_new_york();
-        let event = make_event(
-            now - Duration::hours(1),
-            Some(now + Duration::hours(1)),
-        );
+        let event = make_event(now - Duration::hours(1), Some(now + Duration::hours(1)));
 
         assert!(event.is_ongoing());
     }
