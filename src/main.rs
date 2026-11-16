@@ -1,5 +1,6 @@
 pub mod config;
 pub mod event;
+pub mod parsers;
 
 use anyhow::Result;
 
