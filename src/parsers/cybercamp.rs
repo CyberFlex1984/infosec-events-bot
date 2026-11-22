@@ -5,7 +5,7 @@ use chrono::{DateTime, Utc};
 use chrono_tz::Europe::Moscow;
 use serde::Deserialize;
 
-use crate::event::Event;
+use crate::{event::Event, parsers::clean_html_text};
 
 #[derive(Debug, Deserialize)]
 struct ApiResponse {
@@ -66,27 +66,25 @@ pub async fn parse(client: &reqwest::Client) -> anyhow::Result<Vec<crate::event:
         );
     }
 
+    let base_url = url::Url::parse("https://cybercamp.su")?;
+
     let events = api_response
         .data
         .into_iter()
-        .map(|x| Event {
-            title: x.name,
-            starts_at: x.starts_at.naive_utc(),
-            ends_at: x.ends_at.map(|t| t.naive_utc()),
-            timezone: Moscow,
-            city: None,
-            description: if x.description.is_empty() {
-                None
-            } else {
-                Some(x.description)
-            },
-            url: url::Url::parse(&format!("https://cybercamp.su/events/{}", x.slug))
-                .unwrap_or_else(|_| {
-                    url::Url::parse("https://cybercamp.su")
-                        .expect("Запасной URL должен быть валидным!!!")
-                }),
+        .map(|x| {
+            let description = clean_html_text(&x.description);
+
+            Ok(Event {
+                title: clean_html_text(&x.name),
+                starts_at: x.starts_at.naive_utc(),
+                ends_at: x.ends_at.map(|t| t.naive_utc()),
+                timezone: Moscow,
+                city: None,
+                description: (!description.is_empty()).then_some(description),
+                url: base_url.join(&format!("events/{}", x.slug))?,
+            })
         })
-        .collect();
+        .collect::<anyhow::Result<Vec<Event>>>()?;
 
     Ok(events)
 }

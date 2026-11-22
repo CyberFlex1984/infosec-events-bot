@@ -35,8 +35,19 @@ macro_rules! define_parsers {
     };
 }
 
+fn clean_html_text(value: &str) -> String {
+    html_escape::decode_html_entities(value)
+        .replace('\u{00A0}', " ")
+        .replace('\u{2011}', "-")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+mod bizone;
 mod cybercamp;
 
 define_parsers! {
     CyberCamp => cybercamp,
+    BiZone => bizone,
 }
