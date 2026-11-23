@@ -15,8 +15,6 @@ struct ApiResponse {
     data: Vec<CyberCampEvent>,
 }
 
-use jiff::Timestamp;
-
 #[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct CyberCampEvent {
