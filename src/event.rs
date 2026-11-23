@@ -1,141 +1,163 @@
-use chrono::{Duration, NaiveDateTime, NaiveTime, Utc};
-use chrono_tz::Tz;
+use jiff::{Span, Timestamp, civil::DateTime};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Event {
     pub title: String,
-    pub starts_at: NaiveDateTime,
-    pub ends_at: Option<NaiveDateTime>,
-    pub timezone: Tz,
+    pub starts_at: DateTime,
+    pub ends_at: Option<DateTime>,
+
+    pub timezone: String,
     pub city: Option<String>,
     pub description: Option<String>,
     pub url: Url,
 }
 
 impl Event {
-    pub fn has_started(&self) -> bool {
-        let now = Utc::now().with_timezone(&self.timezone).naive_local();
-
-        now >= self.starts_at
+    fn now_local(&self) -> anyhow::Result<DateTime> {
+        Ok(Timestamp::now().in_tz(&self.timezone)?.datetime())
     }
-    pub fn has_ended(&self) -> bool {
-        let now = Utc::now().with_timezone(&self.timezone).naive_local();
 
-        let end = self.ends_at.unwrap_or_else(|| {
-            (self.starts_at.date() + Duration::days(1)).and_time(NaiveTime::MIN)
-        });
+    fn effective_end(&self) -> anyhow::Result<DateTime> {
+        match self.ends_at {
+            Some(end) => Ok(end),
+            None => {
+                let next_day = self.starts_at.date().checked_add(Span::new().days(1))?;
 
-        now >= end
+                Ok(next_day.at(0, 0, 0, 0))
+            }
+        }
     }
-    pub fn is_ongoing(&self) -> bool {
-        self.has_started() && !self.has_ended()
-    }
-    pub fn starts_in(&self) -> Option<Duration> {
-        let now = Utc::now().with_timezone(&self.timezone).naive_local();
 
-        (self.starts_at > now).then(|| self.starts_at - now)
+    pub fn has_started(&self) -> anyhow::Result<bool> {
+        Ok(self.now_local()? >= self.starts_at)
     }
-    pub fn duration(&self) -> Option<Duration> {
+
+    pub fn has_ended(&self) -> anyhow::Result<bool> {
+        Ok(self.now_local()? >= self.effective_end()?)
+    }
+
+    pub fn is_ongoing(&self) -> anyhow::Result<bool> {
+        let now = self.now_local()?;
+        Ok(now >= self.starts_at && now < self.effective_end()?)
+    }
+
+    pub fn starts_in(&self) -> anyhow::Result<Option<Span>> {
+        let now = self.now_local()?;
+
+        Ok((self.starts_at > now).then(|| self.starts_at - now))
+    }
+
+    pub fn duration(&self) -> Option<Span> {
         let end = self.ends_at?;
-
-        (end > self.starts_at).then_some(end - self.starts_at)
+        (end > self.starts_at).then(|| end - self.starts_at)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::{Duration, NaiveDate, Utc};
-    use chrono_tz::America::New_York;
+    use jiff::{
+        Span, Timestamp,
+        civil::{Date, DateTime},
+    };
     use url::Url;
 
-    fn make_event(starts_at: NaiveDateTime, ends_at: Option<NaiveDateTime>) -> Event {
+    fn make_event(starts_at: DateTime, ends_at: Option<DateTime>) -> Event {
         Event {
             title: "Test event".to_string(),
             starts_at,
             ends_at,
-            timezone: New_York,
+            timezone: "America/New_York".to_string(),
             city: Some("New York".to_string()),
             description: None,
             url: Url::parse("https://example.com/event").unwrap(),
         }
     }
 
-    fn now_new_york() -> NaiveDateTime {
-        Utc::now().with_timezone(&New_York).naive_local()
+    fn now_new_york() -> DateTime {
+        Timestamp::now()
+            .in_tz("America/New_York")
+            .unwrap()
+            .datetime()
+    }
+
+    fn add(datetime: DateTime, span: Span) -> DateTime {
+        datetime.checked_add(span).unwrap()
     }
 
     #[test]
     fn future_event_has_not_started() {
-        let event = make_event(now_new_york() + Duration::days(1), None);
+        let starts_at = add(now_new_york(), Span::new().days(1));
+        let event = make_event(starts_at, None);
 
-        assert!(!event.has_started());
+        assert!(!event.has_started().unwrap());
     }
 
     #[test]
     fn past_event_has_started() {
-        let event = make_event(now_new_york() - Duration::days(1), None);
+        let starts_at = add(now_new_york(), Span::new().days(-1));
+        let event = make_event(starts_at, None);
 
-        assert!(event.has_started());
+        assert!(event.has_started().unwrap());
     }
 
     #[test]
     fn event_with_past_end_has_ended() {
         let now = now_new_york();
-        let event = make_event(now - Duration::days(2), Some(now - Duration::days(1)));
+        let starts_at = add(now, Span::new().days(-2));
+        let ends_at = add(now, Span::new().days(-1));
+        let event = make_event(starts_at, Some(ends_at));
 
-        assert!(event.has_ended());
+        assert!(event.has_ended().unwrap());
     }
 
     #[test]
     fn event_without_end_ends_at_midnight_after_start_date() {
-        let now = now_new_york();
-        let yesterday = now.date() - Duration::days(1);
-
-        let starts_at = yesterday.and_hms_opt(10, 0, 0).unwrap();
+        let yesterday = now_new_york()
+            .date()
+            .checked_add(Span::new().days(-1))
+            .unwrap();
+        let starts_at = yesterday.at(10, 0, 0, 0);
         let event = make_event(starts_at, None);
 
-        assert!(event.has_ended());
+        assert!(event.has_ended().unwrap());
     }
 
     #[test]
     fn currently_running_event_is_ongoing() {
         let now = now_new_york();
-        let event = make_event(now - Duration::hours(1), Some(now + Duration::hours(1)));
+        let starts_at = add(now, Span::new().hours(-1));
+        let ends_at = add(now, Span::new().hours(1));
+        let event = make_event(starts_at, Some(ends_at));
 
-        assert!(event.is_ongoing());
+        assert!(event.is_ongoing().unwrap());
     }
 
     #[test]
     fn future_event_is_not_ongoing() {
-        let event = make_event(now_new_york() + Duration::days(1), None);
+        let starts_at = add(now_new_york(), Span::new().days(1));
+        let event = make_event(starts_at, None);
 
-        assert!(!event.is_ongoing());
+        assert!(!event.is_ongoing().unwrap());
     }
 
     #[test]
     fn duration_returns_difference_between_start_and_end() {
-        let starts_at = NaiveDate::parse_from_str("2026-11-20", "%Y-%m-%d")
-            .unwrap()
-            .and_hms_opt(11, 0, 0)
-            .unwrap();
-        let ends_at = starts_at + Duration::hours(3);
-
+        let starts_at = Date::new(2026, 11, 20).unwrap().at(11, 0, 0, 0);
+        let ends_at = add(starts_at, Span::new().hours(3));
         let event = make_event(starts_at, Some(ends_at));
 
-        assert_eq!(event.duration(), Some(Duration::hours(3)));
+        let duration = event.duration().expect("duration should be present");
+        assert_eq!(duration.get_hours(), 3);
     }
 
     #[test]
     fn duration_is_none_when_end_is_missing() {
-        let starts_at = NaiveDate::parse_from_str("2026-11-20", "%Y-%m-%d")
-            .unwrap()
-            .and_hms_opt(11, 0, 0)
-            .unwrap();
+        let starts_at = Date::new(2026, 11, 20).unwrap().at(11, 0, 0, 0);
         let event = make_event(starts_at, None);
 
-        assert_eq!(event.duration(), None);
+        assert!(event.duration().is_none());
     }
 }

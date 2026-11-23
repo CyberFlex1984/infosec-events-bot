@@ -1,9 +1,8 @@
-use std::collections::HashMap;
-
-use chrono::{Datelike, Local, NaiveDate, NaiveDateTime, NaiveTime};
+use jiff::{Timestamp, civil::DateTime};
 use scraper::{Html, Selector};
 use serde::Deserialize;
 use serde_json::Value;
+use std::collections::HashMap;
 
 use crate::parsers::clean_html_text;
 
@@ -124,7 +123,7 @@ pub async fn parse(client: &reqwest::Client) -> anyhow::Result<Vec<crate::event:
                 title: clean_html_text(&item.title),
                 starts_at: parse_date_start(&item.date_start)?,
                 ends_at: None,
-                timezone: chrono_tz::Europe::Moscow,
+                timezone: "Europe/Moscow".to_string(),
                 city: None,
                 description: Some(clean_html_text(&item.description)),
                 url: base_url.join(&item.detail_url)?,
@@ -134,7 +133,7 @@ pub async fn parse(client: &reqwest::Client) -> anyhow::Result<Vec<crate::event:
     Ok(events)
 }
 
-fn parse_date_start(value: &str) -> anyhow::Result<NaiveDateTime> {
+fn parse_date_start(value: &str) -> anyhow::Result<DateTime> {
     let mut parts = value.split(',').map(str::trim);
 
     let date_part = parts
@@ -152,7 +151,7 @@ fn parse_date_start(value: &str) -> anyhow::Result<NaiveDateTime> {
 
     let mut date_parts = date_part.split_whitespace();
 
-    let day: u32 = date_parts
+    let day: i8 = date_parts
         .next()
         .ok_or_else(|| anyhow::anyhow!("Нет числа месяца в date_start: {value}"))?
         .parse()?;
@@ -161,7 +160,7 @@ fn parse_date_start(value: &str) -> anyhow::Result<NaiveDateTime> {
         .next()
         .ok_or_else(|| anyhow::anyhow!("Нет названия месяца в date_start: {value}"))?;
 
-    let month = match month_name {
+    let month: i8 = match month_name {
         "января" => 1,
         "февраля" => 2,
         "марта" => 3,
@@ -177,22 +176,28 @@ fn parse_date_start(value: &str) -> anyhow::Result<NaiveDateTime> {
         _ => anyhow::bail!("Неизвестный месяц в date_start: {month_name}"),
     };
 
-    let time = NaiveTime::parse_from_str(time_part, "%H:%M")
-        .map_err(|e| anyhow::anyhow!("Некорректное время в date_start: {e}"))?;
+    let (hour, minute) = time_part
+        .split_once(':')
+        .ok_or_else(|| anyhow::anyhow!("Некорректное время в date_start: {time_part}"))?;
 
-    let now = Local::now().naive_local();
+    let hour: i8 = hour
+        .parse()
+        .map_err(|e| anyhow::anyhow!("Некорректный час в date_start: {e}"))?;
+    let minute: i8 = minute
+        .parse()
+        .map_err(|e| anyhow::anyhow!("Некорректная минута в date_start: {e}"))?;
+
+    let now = Timestamp::now().in_tz("Europe/Moscow")?.datetime();
+
     let current_year = now.year();
 
-    let mut date = NaiveDate::from_ymd_opt(current_year, month, day)
-        .ok_or_else(|| anyhow::anyhow!("Некорректная дата в date_start: {value}"))?;
-
-    let mut date_time = date.and_time(time);
+    let mut date_time = DateTime::new(current_year, month, day, hour, minute, 0, 0)
+        .map_err(|e| anyhow::anyhow!("Некорректная дата в date_start: {e}"))?;
 
     if date_time < now {
         let next_year = current_year + 1;
-        date = NaiveDate::from_ymd_opt(next_year, month, day)
-            .ok_or_else(|| anyhow::anyhow!("Некорректная дата в следующем году: {value}"))?;
-        date_time = date.and_time(time);
+        date_time = DateTime::new(next_year, month, day, hour, minute, 0, 0)
+            .map_err(|e| anyhow::anyhow!("Некорректная дата в следующем году: {e}"))?;
     }
 
     Ok(date_time)
