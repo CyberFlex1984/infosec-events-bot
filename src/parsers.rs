@@ -54,10 +54,12 @@ fn parse_local_datetime(value: &str) -> anyhow::Result<DateTime> {
         .map_err(Into::into)
 }
 
+mod baumantech;
 mod bizone;
 mod cybercamp;
 
 define_parsers! {
     CyberCamp => cybercamp,
     BiZone => bizone,
+    Baumantech => baumantech,
 }
