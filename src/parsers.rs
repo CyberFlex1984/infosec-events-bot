@@ -1,3 +1,5 @@
+use jiff::civil::DateTime;
+
 macro_rules! define_parsers {
     ($($variant:ident => $module:ident),+ $(,)?) => {
         #[allow(non_camel_case_types)]
@@ -42,6 +44,14 @@ fn clean_html_text(value: &str) -> String {
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+fn parse_local_datetime(value: &str) -> anyhow::Result<DateTime> {
+    value
+        .strip_suffix('Z')
+        .unwrap_or(value)
+        .parse::<DateTime>()
+        .map_err(Into::into)
 }
 
 mod bizone;

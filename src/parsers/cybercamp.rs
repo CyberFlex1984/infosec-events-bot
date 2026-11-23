@@ -1,11 +1,12 @@
 pub const NAME: &str = "CyberCamp";
 pub const TAG: &str = "cybercamp";
 
-use chrono::{DateTime, Utc};
-use chrono_tz::Europe::Moscow;
 use serde::Deserialize;
 
-use crate::{event::Event, parsers::clean_html_text};
+use crate::{
+    event::Event,
+    parsers::{clean_html_text, parse_local_datetime},
+};
 
 #[derive(Debug, Deserialize)]
 struct ApiResponse {
@@ -28,8 +29,8 @@ struct CyberCampEvent {
     format: String,
     stage: String,
     is_published: bool,
-    starts_at: DateTime<Utc>,
-    ends_at: Option<DateTime<Utc>>,
+    starts_at: String,
+    ends_at: Option<String>,
 }
 
 pub async fn parse(client: &reqwest::Client) -> anyhow::Result<Vec<crate::event::Event>> {
@@ -76,9 +77,9 @@ pub async fn parse(client: &reqwest::Client) -> anyhow::Result<Vec<crate::event:
 
             Ok(Event {
                 title: clean_html_text(&x.name),
-                starts_at: x.starts_at.naive_utc(),
-                ends_at: x.ends_at.map(|t| t.naive_utc()),
-                timezone: Moscow,
+                starts_at: parse_local_datetime(&x.starts_at)?,
+                ends_at: x.ends_at.as_deref().map(parse_local_datetime).transpose()?,
+                timezone: "Europe/Moscow".to_string(),
                 city: None,
                 description: (!description.is_empty()).then_some(description),
                 url: base_url.join(&format!("events/{}", x.slug))?,
