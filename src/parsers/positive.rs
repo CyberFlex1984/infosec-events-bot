@@ -1,7 +1,5 @@
 use jiff::civil::DateTime;
 
-use crate::parsers::clean_html_text;
-
 pub const NAME: &str = "Positive Technologies";
 pub const TAG: &str = "pt";
 
@@ -84,7 +82,7 @@ pub async fn parse(client: &reqwest::Client) -> anyhow::Result<Vec<crate::event:
 fn parse_pt_date(text: &str) -> anyhow::Result<DateTime> {
     use anyhow::Context;
 
-    let normalized = clean_html_text(&text);
+    let normalized = text.replace(['\u{00a0}', '—', '–', '-'], " ");
 
     let parts: Vec<&str> = normalized.split_whitespace().collect();
 
