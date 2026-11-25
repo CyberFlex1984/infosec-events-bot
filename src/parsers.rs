@@ -57,11 +57,13 @@ fn parse_local_datetime(value: &str) -> anyhow::Result<DateTime> {
 mod baumantech;
 mod bizone;
 mod cybercamp;
+mod kaspersky;
 mod positive;
 
 define_parsers! {
     CyberCamp => cybercamp,
     BiZone => bizone,
     Baumantech => baumantech,
+    Kaspersky => kaspersky,
     PositiveTechnologies => positive,
 }
