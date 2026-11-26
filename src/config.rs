@@ -11,9 +11,12 @@ impl Config {
         let telegram_bot_token =
             env::var("TELEGRAM_BOT_TOKEN").context("TELEGRAM_BOT_TOKEN is not set")?;
 
-        let database_url = env::var("DATABASE_URL")
-            .unwrap_or_else(|_| "sqlite://events.db?mode=rwc".to_string());
+        let database_url =
+            env::var("DATABASE_URL").unwrap_or_else(|_| "sqlite://events.db?mode=rwc".to_string());
 
-        Ok(Self { telegram_bot_token, database_url })
+        Ok(Self {
+            telegram_bot_token,
+            database_url,
+        })
     }
 }
