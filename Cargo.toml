@@ -17,3 +17,5 @@ scraper = "0.29.0"
 html-escape = "0.3.1"
 jiff = {version   = "1.0.2", features = ["serde"]}
 futures = "0.3.34"
+sqlx = {version = "0.9.1", features = ["runtime-tokio", "sqlite", "postgres"]}
+uuid = {version = "1.29.3", features = ["v4"]}
