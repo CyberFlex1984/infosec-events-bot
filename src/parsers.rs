@@ -41,6 +41,7 @@ fn clean_html_text(value: &str) -> String {
     html_escape::decode_html_entities(value)
         .replace('\u{00A0}', " ")
         .replace('\u{2011}', "-")
+        .replace('\u{ad}', "")
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
@@ -89,13 +90,16 @@ mod tests {
         let parsers = binding
             .iter()
             .filter(|x| x.tag() != baumantech::TAG) // потому что с Баумантех не проходит CI/CD на Github
-            .map(|x| x.parse(client.clone()));
+            .map(|x|{
+                let f = async |x: &Parser, client: Arc<reqwest::Client>| -> anyhow::Result<(String, Vec<crate::event::Event>)>{
+                    Ok((x.tag().to_string(), x.parse(client).await?))
+                };
+                f(x, client.clone())
+            });
 
-        let results: HashMap<&str, Vec<_>> = try_join_all(parsers)
+        let results: HashMap<String, Vec<_>> = try_join_all(parsers)
             .await?
             .into_iter()
-            .enumerate()
-            .map(|(i, x)| (binding[i].tag(), x))
             .collect();
 
         println!("{:#?}", results);
