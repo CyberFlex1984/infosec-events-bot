@@ -2,7 +2,7 @@ use jiff::{Timestamp, civil::DateTime};
 use scraper::{Html, Selector};
 use serde::Deserialize;
 use serde_json::Value;
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 use crate::parsers::clean_html_text;
 
@@ -43,7 +43,7 @@ struct ApiError {
     custom_data: Option<HashMap<String, Value>>,
 }
 
-pub async fn parse(client: &reqwest::Client) -> anyhow::Result<Vec<crate::event::Event>> {
+pub async fn parse(client: Arc<reqwest::Client>) -> anyhow::Result<Vec<crate::event::Event>> {
     let res = client
         .get("https://bi.zone/expertise/events/")
         .send()
@@ -210,10 +210,13 @@ mod tests {
     #[tokio::test]
     async fn parses_events() -> anyhow::Result<()> {
         let client = reqwest::Client::builder()
+            .danger_accept_invalid_certs(true)
             .user_agent("Mozilla/5.0 (X11; Linux x86_64; rv:152.0) Gecko/20100101 Firefox/152.0")
             .build()?;
 
-        parse(&client).await?;
+        let client = Arc::new(client);
+
+        parse(client).await?;
 
         Ok(())
     }
