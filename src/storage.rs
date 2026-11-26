@@ -132,9 +132,9 @@ impl Storage {
 
                 Ok(crate::event::Event {
                     title: row.try_get("title")?,
-                    starts_at: starts_at,
-                    ends_at: ends_at,
-                    timezone: timezone,
+                    starts_at,
+                    ends_at,
+                    timezone,
                     city: row.try_get("city")?,
                     description: row.try_get("description")?,
                     url: Url::parse(&row.try_get::<String, _>("url")?)?,
