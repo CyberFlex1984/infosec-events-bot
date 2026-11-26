@@ -3,3 +3,12 @@ changelog_update = true
 changelog_path = "CHANGELOG.md"
 git_tag_enable = true
 git_release_enable = true
+
+[changelog]
+commit_parsers = [
+    { message = "^feat", group = "Added" },
+    { message = "^fix", group = "Fixed" },
+    { message = "^docs", group = "Documentation" },
+    { message = "^refactor", group = "Changed" },
+    { message = "^.*", group = "Other" },
+]
