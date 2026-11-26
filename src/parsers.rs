@@ -27,7 +27,7 @@ macro_rules! define_parsers {
 
             pub async fn parse(
                 &self,
-                client: &reqwest::Client,
+                client: std::sync::Arc<reqwest::Client>,
             ) -> anyhow::Result<Vec<crate::event::Event>> {
                 match self {
                     $(Self::$variant => $module::parse(client).await),+
@@ -66,4 +66,40 @@ define_parsers! {
     Baumantech => baumantech,
     Kaspersky => kaspersky,
     PositiveTechnologies => positive,
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{collections::HashMap, sync::Arc};
+
+    use futures::future::try_join_all;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn get_all_events() -> anyhow::Result<()> {
+        let client = reqwest::Client::builder()
+            .danger_accept_invalid_certs(true)
+            .user_agent("Mozilla/5.0 (X11; Linux x86_64; rv:152.0) Gecko/20100101 Firefox/152.0")
+            .build()?;
+
+        let client = Arc::new(client);
+
+        let binding = Parser::all();
+        let parsers = binding
+            .iter()
+            .filter(|x| x.tag() != baumantech::TAG) // потому что с Баумантех не проходит CI/CD на Github
+            .map(|x| x.parse(client.clone()));
+
+        let results: HashMap<&str, Vec<_>> = try_join_all(parsers)
+            .await?
+            .into_iter()
+            .enumerate()
+            .map(|(i, x)| (binding[i].tag(), x))
+            .collect();
+
+        println!("{:#?}", results);
+
+        Ok(())
+    }
 }

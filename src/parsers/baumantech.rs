@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use anyhow::{Context, bail};
 use jiff::civil::DateTime;
 use scraper::{Html, Selector};
@@ -6,7 +8,7 @@ use url::Url;
 pub const NAME: &str = "Baumantech";
 pub const TAG: &str = "baumantech";
 
-pub async fn parse(client: &reqwest::Client) -> anyhow::Result<Vec<crate::event::Event>> {
+pub async fn parse(client: Arc<reqwest::Client>) -> anyhow::Result<Vec<crate::event::Event>> {
     let res = client.get("https://ib.bmstu.ru/events/").send().await?;
 
     let html = res.text().await?;

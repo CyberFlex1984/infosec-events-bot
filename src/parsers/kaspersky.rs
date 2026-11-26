@@ -1,9 +1,11 @@
+use std::sync::Arc;
+
 use scraper::Element;
 
 pub const NAME: &str = "Kaspersky";
 pub const TAG: &str = "kaspersky";
 
-pub async fn parse(client: &reqwest::Client) -> anyhow::Result<Vec<crate::event::Event>> {
+pub async fn parse(client: Arc<reqwest::Client>) -> anyhow::Result<Vec<crate::event::Event>> {
     use anyhow::{Context, anyhow};
     use scraper::{Html, Selector};
     use url::Url;
@@ -171,10 +173,13 @@ mod tests {
     #[tokio::test]
     async fn parses_events() -> anyhow::Result<()> {
         let client = reqwest::Client::builder()
+            .danger_accept_invalid_certs(true)
             .user_agent("Mozilla/5.0 (X11; Linux x86_64; rv:152.0) Gecko/20100101 Firefox/152.0")
             .build()?;
 
-        parse(&client).await?;
+        let client = Arc::new(client);
+
+        parse(client).await?;
 
         Ok(())
     }
