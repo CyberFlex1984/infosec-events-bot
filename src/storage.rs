@@ -112,7 +112,7 @@ impl Storage {
             FROM events AS e
             JOIN event_tags AS et ON et.event_id = e.id
             WHERE et.tag = $1
-            ORDER BY e.starts_at
+            ORDER BY e.starts_at DESC
             "#,
         )
         .bind(tag)
