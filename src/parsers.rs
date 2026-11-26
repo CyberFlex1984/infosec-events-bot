@@ -97,10 +97,7 @@ mod tests {
                 f(x, client.clone())
             });
 
-        let results: HashMap<String, Vec<_>> = try_join_all(parsers)
-            .await?
-            .into_iter()
-            .collect();
+        let results: HashMap<String, Vec<_>> = try_join_all(parsers).await?.into_iter().collect();
 
         println!("{:#?}", results);
 
