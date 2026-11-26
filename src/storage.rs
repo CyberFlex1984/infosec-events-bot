@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use sqlx::{AnyPool, Row};
 use uuid::Uuid;
 
@@ -43,6 +45,19 @@ impl Storage {
         .await?;
 
         Ok(Self { pool })
+    }
+
+    pub async fn add_events_by_tag(
+        &self,
+        events_by_tag: &HashMap<String, Vec<crate::event::Event>>,
+    ) -> anyhow::Result<()> {
+        for (tag, events) in events_by_tag {
+            for event in events {
+                self.add_event(event, std::slice::from_ref(tag)).await?;
+            }
+        }
+
+        Ok(())
     }
 
     pub async fn add_event(
