@@ -161,7 +161,7 @@ fn unix_to_datetime(timestamp: i64, timezone: &str) -> anyhow::Result<jiff::civi
 #[cfg(test)]
 mod tests {
     use jiff::civil::DateTime;
-use uuid::Uuid;
+    use uuid::Uuid;
 
     use crate::event::Event;
 
