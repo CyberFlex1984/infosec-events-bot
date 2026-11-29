@@ -119,7 +119,11 @@ impl Storage {
         Ok(event_id)
     }
 
-    pub async fn find_by_tag(&self, tag: &str) -> anyhow::Result<Vec<crate::event::Event>> {
+    pub async fn find_by_tag(
+        &self,
+        tag: &str,
+        limit: usize,
+    ) -> anyhow::Result<Vec<crate::event::Event>> {
         let rows = sqlx::query(
             r#"
             SELECT e.title, e.starts_at, e.ends_at, e.timezone,
@@ -128,9 +132,11 @@ impl Storage {
             JOIN event_tags AS et ON et.event_id = e.id
             WHERE et.tag = $1
             ORDER BY e.starts_at DESC
+            LIMIT $2
             "#,
         )
         .bind(tag)
+        .bind(TryInto::<i64>::try_into(limit)?)
         .fetch_all(&self.pool)
         .await?;
 
@@ -154,6 +160,51 @@ impl Storage {
                     description: row.try_get("description")?,
                     url: Url::parse(&row.try_get::<String, _>("url")?)?,
                 })
+            })
+            .collect()
+    }
+    pub async fn find_all(
+        &self,
+        limit: usize,
+    ) -> anyhow::Result<Vec<(crate::event::Event, Option<String>)>> {
+        let rows = sqlx::query(
+            r#"
+        SELECT e.title, e.starts_at, e.ends_at, e.timezone,
+               e.city, e.description, e.url, et.tag
+        FROM events AS e
+        LEFT JOIN event_tags AS et ON et.event_id = e.id
+        ORDER BY e.starts_at DESC
+        LIMIT $1
+        "#,
+        )
+        .bind(TryInto::<i64>::try_into(limit)?)
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter()
+            .map(|row| {
+                let timezone: String = row.try_get("timezone")?;
+                let starts_at_unix: i64 = row.try_get("starts_at")?;
+                let ends_at_unix: Option<i64> = row.try_get("ends_at")?;
+
+                let starts_at = unix_to_datetime(starts_at_unix, &timezone)?;
+                let ends_at = ends_at_unix
+                    .map(|ts| unix_to_datetime(ts, &timezone))
+                    .transpose()?;
+
+                let event = crate::event::Event {
+                    title: row.try_get("title")?,
+                    starts_at,
+                    ends_at,
+                    timezone,
+                    city: row.try_get("city")?,
+                    description: row.try_get("description")?,
+                    url: Url::parse(&row.try_get::<String, _>("url")?)?,
+                };
+
+                let tag: Option<String> = row.try_get("tag")?;
+
+                Ok((event, tag))
             })
             .collect()
     }
@@ -232,7 +283,7 @@ mod tests {
             )
             .await?;
 
-        let music_events = storage.find_by_tag("music").await?;
+        let music_events = storage.find_by_tag("music", 10).await?;
         assert_eq!(music_events.len(), 1);
         assert_eq!(music_events[0].title, "Live show");
         assert_eq!(
@@ -241,11 +292,11 @@ mod tests {
         );
         assert_eq!(music_events[0].timezone, "Europe/Berlin");
 
-        let workshop_events = storage.find_by_tag("workshop").await?;
+        let workshop_events = storage.find_by_tag("workshop", 10).await?;
         assert_eq!(workshop_events.len(), 1);
         assert_eq!(workshop_events[0].title, "Rust workshop");
 
-        assert!(storage.find_by_tag("unknown").await?.is_empty());
+        assert!(storage.find_by_tag("unknown", 10).await?.is_empty());
 
         storage.pool.close().await;
         drop(storage);
