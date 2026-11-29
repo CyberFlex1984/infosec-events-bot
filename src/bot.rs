@@ -1,3 +1,4 @@
+#![allow(unreachable_code)]
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use anyhow::Context;
@@ -277,7 +278,6 @@ impl EventBot {
     }
 }
 
-#[allow(unreachable_code)]
 #[derive(BotCommands, Clone)]
 #[command(rename_rule = "lowercase", description = "Доступные команды")]
 pub enum Command {
