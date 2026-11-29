@@ -1,0 +1,46 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "infosec-events-bot"
+version = "0.2.0"
+description = "A bot that discovers information security events and notifies people about them."
+readme = "README.md"
+license = { text = "BSD-3-Clause" }
+requires-python = ">=3.11"
+authors = [{ name = "M0NST3R 65537" }]
+dependencies = [
+    "aiogram>=3.15,<4",
+    "aiohttp>=3.9,<4",
+    "beautifulsoup4>=4.12",
+    "lxml>=5.0",
+    "SQLAlchemy[asyncio]>=2.0",
+    "aiosqlite>=0.20",
+    "asyncpg>=0.29",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.6",
+]
+
+[project.scripts]
+infosec-events-bot = "infosec_events_bot.main:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/infosec_events_bot"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "UP", "B"]
