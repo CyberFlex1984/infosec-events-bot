@@ -27,7 +27,7 @@ macro_rules! define_parsers {
 
             pub async fn parse(
                 &self,
-                client: std::sync::Arc<reqwest::Client>,
+                client: &reqwest::Client,
             ) -> anyhow::Result<Vec<crate::event::Event>> {
                 match self {
                     $(Self::$variant => $module::parse(client).await),+
@@ -92,7 +92,7 @@ mod tests {
             .filter(|x| x.tag() != baumantech::TAG) // потому что с Баумантех не проходит CI/CD на Github
             .map(|x|{
                 let f = async |x: &Parser, client: Arc<reqwest::Client>| -> anyhow::Result<(String, Vec<crate::event::Event>)>{
-                    Ok((x.tag().to_string(), x.parse(client).await?))
+                    Ok((x.tag().to_string(), x.parse(&client).await?))
                 };
                 f(x, client.clone())
             });

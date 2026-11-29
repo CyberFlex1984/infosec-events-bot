@@ -1,8 +1,6 @@
 pub const NAME: &str = "CyberCamp";
 pub const TAG: &str = "cybercamp";
 
-use std::sync::Arc;
-
 use serde::Deserialize;
 
 use crate::{
@@ -35,7 +33,7 @@ struct CyberCampEvent {
     ends_at: Option<String>,
 }
 
-pub async fn parse(client: Arc<reqwest::Client>) -> anyhow::Result<Vec<crate::event::Event>> {
+pub async fn parse(client: &reqwest::Client) -> anyhow::Result<Vec<crate::event::Event>> {
     let res = client
         .get("https://cybercamp.su/catalog?tab=events")
         .send()
@@ -103,9 +101,7 @@ mod tests {
             .user_agent("Mozilla/5.0 (X11; Linux x86_64; rv:152.0) Gecko/20100101 Firefox/152.0")
             .build()?;
 
-        let client = Arc::new(client);
-
-        parse(client).await?;
+        parse(&client).await?;
 
         Ok(())
     }

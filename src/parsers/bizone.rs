@@ -2,7 +2,7 @@ use jiff::{Timestamp, civil::DateTime};
 use scraper::{Html, Selector};
 use serde::Deserialize;
 use serde_json::Value;
-use std::{collections::HashMap, sync::Arc};
+use std::collections::HashMap;
 
 use crate::parsers::clean_html_text;
 
@@ -43,7 +43,7 @@ struct ApiError {
     custom_data: Option<HashMap<String, Value>>,
 }
 
-pub async fn parse(client: Arc<reqwest::Client>) -> anyhow::Result<Vec<crate::event::Event>> {
+pub async fn parse(client: &reqwest::Client) -> anyhow::Result<Vec<crate::event::Event>> {
     let res = client
         .get("https://bi.zone/expertise/events/")
         .send()
@@ -67,27 +67,37 @@ pub async fn parse(client: Arc<reqwest::Client>) -> anyhow::Result<Vec<crate::ev
         ))?
         .to_string(); // BITRIX_PHPSESSID=...
 
-    let html = res.text().await?;
+    let (csrf_token, site_id) = {
+        let html = res.text().await?;
 
-    let document = Html::parse_document(&html);
-    let selector = Selector::parse(
-        r#"div[id="app"][data-site-id][data-sess-id][data-lang][data-cookieprefix="BITRIX_SM_PROD"]"#,
-    )?;
+        let document = Html::parse_document(&html);
+        let selector = Selector::parse(
+            r#"div[id="app"][data-site-id][data-sess-id][data-lang][data-cookieprefix="BITRIX_SM_PROD"]"#,
+        )?;
 
-    let el = document
-        .select(&selector)
-        .next()
-        .ok_or(anyhow::anyhow!(
-            "Не удалось из страницы BI.ZONE извлечь CSRF токен"
-        ))?
-        .value();
+        let el = document
+            .select(&selector)
+            .next()
+            .ok_or(anyhow::anyhow!(
+                "Не удалось из страницы BI.ZONE извлечь CSRF токен"
+            ))?
+            .value();
 
-    let csrf_token = el.attr("data-sess-id").ok_or(anyhow::anyhow!(
-        "Не удалось из страницы BI.ZONE извлечь CSRF токен"
-    ))?;
-    let site_id = el.attr("data-site-id").ok_or(anyhow::anyhow!(
-        "Не удалось из страницы BI.ZONE извлечь CSRF токен"
-    ))?;
+        let csrf_token = el
+            .attr("data-sess-id")
+            .ok_or(anyhow::anyhow!(
+                "Не удалось из страницы BI.ZONE извлечь CSRF токен"
+            ))?
+            .to_string();
+        let site_id = el
+            .attr("data-site-id")
+            .ok_or(anyhow::anyhow!(
+                "Не удалось из страницы BI.ZONE извлечь CSRF токен"
+            ))?
+            .to_string();
+
+        (csrf_token, site_id)
+    };
 
     let res = client
         .get(format!("https://bi.zone/bitrix/services/main/ajax.php?SITE_ID={}&action=bizone:main.api.popup.getEvents", site_id))
@@ -214,9 +224,7 @@ mod tests {
             .user_agent("Mozilla/5.0 (X11; Linux x86_64; rv:152.0) Gecko/20100101 Firefox/152.0")
             .build()?;
 
-        let client = Arc::new(client);
-
-        parse(client).await?;
+        parse(&client).await?;
 
         Ok(())
     }
